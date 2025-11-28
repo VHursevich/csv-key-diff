@@ -98,3 +98,30 @@ class Reconciliation(unittest.TestCase):
             export = self.patch.parent / "export"
             apply(a, self.patch, export)
             self.compare(export, b)
+
+
+class Precision(unittest.TestCase):
+    def test_scientific_boundary(self):
+        from decimal import Decimal
+        from keydiff.report import near
+
+        for power in (40, 500, 70000):
+            self.assertFalse(near("1", f"-1e-{power}", Decimal(1)))
+            self.assertTrue(near("1", f"1e-{power}", Decimal(1)))
+            self.assertFalse(near(f"-1e-{power}", "1", Decimal(1)))
+            self.assertFalse(near("0", f"1e-{power}", Decimal(0)))
+
+    def test_fraction_reference(self):
+        from fractions import Fraction
+        from decimal import Decimal
+        from keydiff.report import near
+
+        rng = random.Random(18)
+        for _ in range(500):
+            a, b, e = [
+                f"{rng.randint(-1000, 1000)}e{rng.randint(-100, 100)}" for _ in range(3)
+            ]
+            eps = Decimal(e).copy_abs()
+            self.assertEqual(
+                near(a, b, eps), abs(Fraction(a) - Fraction(b)) <= Fraction(eps)
+            )

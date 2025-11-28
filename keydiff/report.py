@@ -1,6 +1,14 @@
 from collections import Counter
 import json
-from decimal import Decimal, InvalidOperation, localcontext
+from decimal import (
+    Decimal,
+    InvalidOperation,
+    localcontext,
+    ROUND_UP,
+    MAX_EMAX,
+    MIN_EMIN,
+    Overflow,
+)
 from .store import scratch, index, differences
 
 
@@ -24,8 +32,13 @@ def near(a, b, epsilon):
         if not x.is_finite() or not y.is_finite():
             return False
         with localcontext() as ctx:
-            ctx.prec = max(28, len(a) + len(b) + len(epsilon.as_tuple().digits) + 1)
-            return abs(x - y) <= epsilon
+            # Keep the threshold exactly representable. Rounding the absolute
+            # distance outward cannot move an over-limit value onto the boundary.
+            ctx.prec = max(28, len(epsilon.as_tuple().digits))
+            ctx.rounding = ROUND_UP
+            ctx.Emax, ctx.Emin = MAX_EMAX, MIN_EMIN
+            ctx.traps[Overflow] = False
+            return (x - y).copy_abs() <= epsilon
     except InvalidOperation:
         return False
 
